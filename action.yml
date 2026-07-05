@@ -1,0 +1,76 @@
+name: 'Attest Composer Package'
+description: >-
+  Sign your Composer package with GitHub build-provenance attestations — the
+  release tarball and, crucially, the dist zipball Composer actually installs.
+author: 'Nick Harin'
+
+branding:
+  icon: 'shield'
+  color: 'blue'
+
+inputs:
+  package-name:
+    description: 'Package name used for the tarball prefix (defaults to the repository name).'
+    required: false
+    default: ${{ github.event.repository.name }}
+  tag:
+    description: 'Release tag being attested (defaults to the triggering ref).'
+    required: false
+    default: ${{ github.ref_name }}
+  upload-to-release:
+    description: 'Attach the signed tarball and its offline attestation bundle to the GitHub release.'
+    required: false
+    default: 'true'
+  github-token:
+    description: 'Token used for the zipball fetch and release upload.'
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Build release tarball
+      shell: bash
+      run: |
+        tarball="${{ inputs.package-name }}-${{ inputs.tag }}.tar.gz"
+        git archive --format=tar.gz \
+          --prefix="${{ inputs.package-name }}-${{ inputs.tag }}/" \
+          --output="${tarball}" "${{ github.sha }}"
+        echo "ACA_TARBALL=${tarball}" >> "$GITHUB_ENV"
+
+    - name: Attest the release tarball
+      uses: actions/attest-build-provenance@0f67c3f4856b2e3261c31976d6725780e5e4c373 # v4.1.1
+      with:
+        subject-path: ${{ env.ACA_TARBALL }}
+
+    # Composer installs the GitHub zipball, not the tarball. Attest that exact
+    # artifact so k2gl/composer-attest can verify the package at install time.
+    # github.sha dereferences to the commit — the same reference Packagist records
+    # as the dist, so the digest matches what Composer fetches.
+    - name: Fetch the Composer dist (zipball)
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        curl -fsSL -H "Authorization: Bearer ${GH_TOKEN}" \
+          "https://api.github.com/repos/${{ github.repository }}/zipball/${{ github.sha }}" \
+          -o composer-dist.zip
+
+    - name: Attest the Composer dist
+      uses: actions/attest-build-provenance@0f67c3f4856b2e3261c31976d6725780e5e4c373 # v4.1.1
+      with:
+        subject-path: composer-dist.zip
+
+    - name: Attach signed artifacts to the release
+      if: inputs.upload-to-release == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+      run: |
+        gh attestation download "${ACA_TARBALL}" --repo "${{ github.repository }}"
+        mv sha256:*.jsonl "${ACA_TARBALL}.sigstore.jsonl"
+        gh release upload "${{ inputs.tag }}" --repo "${{ github.repository }}" --clobber \
+          "${ACA_TARBALL}" "${ACA_TARBALL}.sigstore.jsonl" \
+        || gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
+          --verify-tag --title "${{ inputs.tag }}" --generate-notes \
+          "${ACA_TARBALL}" "${ACA_TARBALL}.sigstore.jsonl"

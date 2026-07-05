@@ -1,0 +1,23 @@
+# Copy this into .github/workflows/attest.yml in your Composer package repo.
+# It signs every version tag with build-provenance attestations for both the
+# release tarball and the dist zipball Composer installs.
+name: Attest
+
+on:
+  push:
+    tags: ['[0-9]*.[0-9]*.[0-9]*']
+
+permissions:
+  id-token: write
+  attestations: write
+  contents: write
+
+jobs:
+  attest:
+    name: Attest Composer package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: k2gl/composer-attest-action@v1
