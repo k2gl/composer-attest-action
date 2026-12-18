@@ -69,8 +69,10 @@ runs:
       run: |
         gh attestation download "${ACA_TARBALL}" --repo "${{ github.repository }}"
         mv sha256:*.jsonl "${ACA_TARBALL}.sigstore.jsonl"
+        bash "${{ github.action_path }}/scripts/portable-bundle.sh" \
+          "${ACA_TARBALL}" "${ACA_TARBALL}.sigstore.jsonl" > "${ACA_TARBALL}.sigstore.json"
         gh release upload "${{ inputs.tag }}" --repo "${{ github.repository }}" --clobber \
-          "${ACA_TARBALL}" "${ACA_TARBALL}.sigstore.jsonl" \
+          "${ACA_TARBALL}" "${ACA_TARBALL}.sigstore.jsonl" "${ACA_TARBALL}.sigstore.json" \
         || gh release create "${{ inputs.tag }}" --repo "${{ github.repository }}" \
           --verify-tag --title "${{ inputs.tag }}" --generate-notes \
-          "${ACA_TARBALL}" "${ACA_TARBALL}.sigstore.jsonl"
+          "${ACA_TARBALL}" "${ACA_TARBALL}.sigstore.jsonl" "${ACA_TARBALL}.sigstore.json"
