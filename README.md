@@ -33,12 +33,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: k2gl/composer-attest-action@v1
+      - uses: k2gl/composer-attest-action@v1.1.0
 ```
 
 That's it. On every version tag the Action builds and attests the tarball, fetches
-and attests the Composer dist zipball, and attaches the signed tarball plus an
-offline attestation bundle to the GitHub release.
+and attests the Composer dist zipball, and attaches the signed tarball plus two
+offline attestation bundle formats to the GitHub release:
+
+- `.sigstore.jsonl` — the original attestations downloaded from GitHub.
+- `.sigstore.json` — a Sigstore bundle verified against the release artifact,
+  source repository, ref and commit, suitable for single-bundle verifiers.
 
 ## Inputs
 
@@ -66,6 +70,12 @@ Anyone can verify a package this Action signed:
 gh attestation verify <artifact> --repo <owner>/<repo>
 ```
 
+To verify the downloaded release tarball using its attached bundle:
+
+```bash
+gh attestation verify <artifact> --bundle <artifact>.sigstore.json --repo <owner>/<repo>
+```
+
 Or automatically at install time, by adding
 [`k2gl/composer-attest`](https://github.com/k2gl/composer-attest) to the project —
 it checks the zipball's provenance as Composer downloads it.
@@ -78,7 +88,7 @@ Packagist records as the dist), the Action:
 1. builds the release tarball (`git archive`) and attests it;
 2. fetches `api.github.com/repos/{owner}/{repo}/zipball/{commit}` — byte-for-byte
    what Composer installs — and attests that;
-3. optionally attaches the signed tarball and offline bundle to the release.
+3. optionally attaches the signed tarball and both offline bundle formats to the release.
 
 Both attestations are recorded in the public Sigstore transparency log and bound
 to your repository's GitHub Actions identity.
