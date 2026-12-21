@@ -30,10 +30,10 @@ jobs:
   attest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: k2gl/composer-attest-action@v1.1.0
+      - uses: k2gl/composer-attest-action@v1.1.1
 ```
 
 That's it. On every version tag the Action builds and attests the tarball, fetches
