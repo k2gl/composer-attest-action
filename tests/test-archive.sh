@@ -20,12 +20,16 @@ bash "$action_dir/scripts/build-archive.sh" example v1.2.3-rc.1+build "$commit"
 
 archive=example-v1.2.3-rc.1+build.tar.gz
 grep -Fxq "ACA_TARBALL=$archive" "$GITHUB_ENV"
-test "$(tar -xOf "$archive" example-v1.2.3-rc.1+build/README.md)" = 'published artifact'
-if tar -tzf "$archive" | grep -Fq 'untracked.txt'; then
+contents=$(tar -xOf "$archive" example-v1.2.3-rc.1+build/README.md)
+test "$contents" = 'published artifact'
+members=$(tar -tzf "$archive")
+if grep -Fq 'untracked.txt' <<< "$members"; then
   echo 'Untracked files must not be included.' >&2
   exit 1
 fi
 
+# The literal shell substitution is hostile input, not an expression to run.
+# shellcheck disable=SC2016
 for invalid in '../other' '-flag' 'name#label' '$(touch injected)' $'name\nINJECTED=true'; do
   if bash "$action_dir/scripts/build-archive.sh" "$invalid" v1.2.3 "$commit"; then
     echo 'An unsafe package name was accepted.' >&2
@@ -39,5 +43,6 @@ for invalid in '../other' '-flag' 'name#label' '$(touch injected)' $'name\nINJEC
 done
 
 test ! -e injected
-test "$(wc -l < "$GITHUB_ENV")" -eq 1
+env_lines=$(wc -l < "$GITHUB_ENV")
+test "$env_lines" -eq 1
 echo 'Archive checks passed.'
