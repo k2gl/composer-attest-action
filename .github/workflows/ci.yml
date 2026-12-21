@@ -15,30 +15,70 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download a published attestation fixture
+      - name: Verify archive and portable bundle
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release download 13.0.0 --repo k2gl/phpunit-fluent-assertions \
-            --pattern 'phpunit-fluent-assertions-13.0.0.tar.gz' \
-            --pattern 'phpunit-fluent-assertions-13.0.0.tar.gz.sigstore.jsonl'
-          echo '4cd5fc1eec8b5e6ca65c22a773fad240b4672b9c3449de1271d9c5b1af3b5094  phpunit-fluent-assertions-13.0.0.tar.gz' | sha256sum --check
+        run: make verify
 
-      - name: Extract and verify the portable bundle
+  attest-smoke:
+    name: Attest and verify both artifacts
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./
+        with:
+          tag: smoke
+          upload-to-release: 'false'
+
+      - name: Verify tarball and dist zipball
         env:
           GH_TOKEN: ${{ github.token }}
-          FIXTURE_REPO: k2gl/phpunit-fluent-assertions
-          FIXTURE_REF: refs/tags/13.0.0
-          FIXTURE_SHA: 12b76813621b35bd6275f115615bdc764c9a8718
         run: |
-          artifact=phpunit-fluent-assertions-13.0.0.tar.gz
-          GITHUB_REPOSITORY="$FIXTURE_REPO" GITHUB_REF="$FIXTURE_REF" GITHUB_SHA="$FIXTURE_SHA" \
-            bash scripts/portable-bundle.sh "$artifact" "$artifact.sigstore.jsonl" > "$artifact.sigstore.json"
+          for artifact in composer-attest-action-smoke.tar.gz composer-dist.zip; do
+            gh attestation verify "$artifact" --repo "$GITHUB_REPOSITORY" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
+          done
+
+      - name: Verify the downloaded portable bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact=composer-attest-action-smoke.tar.gz
+          bash scripts/download-bundle.sh "$artifact"
           gh attestation verify "$artifact" --bundle "$artifact.sigstore.json" \
-            --repo "$FIXTURE_REPO" --source-ref "$FIXTURE_REF" --source-digest "$FIXTURE_SHA"
+            --repo "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
 
-          if GITHUB_REPOSITORY="$FIXTURE_REPO" GITHUB_REF="$FIXTURE_REF" GITHUB_SHA=0000000000000000000000000000000000000000 \
-            bash scripts/portable-bundle.sh "$artifact" "$artifact.sigstore.jsonl"; then
-            echo 'An attestation from a different commit must be rejected.' >&2
-            exit 1
-          fi
+  attest-release:
+    name: Attest release artifacts
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./
+
+      - name: Verify the release bundle and dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact="composer-attest-action-$GITHUB_REF_NAME.tar.gz"
+          gh attestation verify "$artifact" --bundle "$artifact.sigstore.json" \
+            --repo "$GITHUB_REPOSITORY" --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
+          gh attestation verify composer-dist.zip --repo "$GITHUB_REPOSITORY" \
+            --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
