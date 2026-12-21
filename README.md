@@ -30,10 +30,10 @@ jobs:
   attest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: k2gl/composer-attest-action@v1.1.0
+      - uses: k2gl/composer-attest-action@v1.1.1
 ```
 
 That's it. On every version tag the Action builds and attests the tarball, fetches
@@ -52,6 +52,10 @@ offline attestation bundle formats to the GitHub release:
 | `tag` | triggering ref | The release tag being attested. |
 | `upload-to-release` | `true` | Attach the signed tarball + offline bundle to the release. |
 | `github-token` | `github.token` | Token for the zipball fetch and release upload. |
+
+Use filename-safe package names and version tags containing ASCII letters,
+digits, dots, underscores, plus signs or hyphens. A leading hyphen is rejected.
+For example, `my-package` and `v1.2.3-rc.1+build` are supported.
 
 ## Permissions
 
@@ -92,6 +96,20 @@ Packagist records as the dist), the Action:
 
 Both attestations are recorded in the public Sigstore transparency log and bound
 to your repository's GitHub Actions identity.
+
+## Development
+
+On Linux, with Git, Bash, GNU coreutils, tar, jq, Make and an authenticated
+GitHub CLI installed, run:
+
+```sh
+make verify
+```
+
+The checks build a test archive, reject unsafe input names, verify a pinned
+published fixture and reject a modified artifact and mismatched source
+references. CI additionally runs the composite action on trusted pushes
+and verifies the resulting tarball and zipball against the current commit.
 
 ## License
 
