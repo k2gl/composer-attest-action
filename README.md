@@ -99,7 +99,7 @@ to your repository's GitHub Actions identity.
 
 ## Development
 
-On Linux, with Git, Bash, GNU coreutils, tar, jq, Make and an authenticated
+On Linux, with Git, Bash, GNU coreutils, tar, jq, Make, ShellCheck and an authenticated
 GitHub CLI installed, run:
 
 ```sh
@@ -110,6 +110,7 @@ The checks build a test archive, reject unsafe input names, verify a pinned
 published fixture and reject a modified artifact and mismatched source
 references. CI additionally runs the composite action on trusted pushes
 and verifies the resulting tarball and zipball against the current commit.
+See [development and release verification](docs/development.md) for the full procedure.
 
 ## License
 
